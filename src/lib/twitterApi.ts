@@ -1,3 +1,4 @@
+import { twitterReadConfig } from "./twitterReadConfig.js";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -13,8 +14,6 @@ export interface TwitterUserTweetsOptions {
   cursor?: string;
   timeoutMs?: number;
 }
-
-const BASE_URL = "https://api.twitterapi.io";
 
 /**
  * Get API Key from environment variables or .env file fallback
@@ -45,10 +44,10 @@ export function getTwitterApiKey(): string {
 }
 
 /**
- * Perform advanced tweet search using twitterapi.io with timeout protection
+ * Perform advanced tweet search with timeout protection
  */
 export async function searchTweets(options: TwitterApiSearchOptions) {
-  const apiKey = getTwitterApiKey();
+  const { base, apiKey } = twitterReadConfig(getTwitterApiKey);
   const queryParams = new URLSearchParams({
     query: options.query,
     queryType: options.queryType || "Latest",
@@ -58,7 +57,7 @@ export async function searchTweets(options: TwitterApiSearchOptions) {
     queryParams.append("cursor", options.cursor);
   }
 
-  const url = `${BASE_URL}/twitter/tweet/advanced_search?${queryParams.toString()}`;
+  const url = `${base}/twitter/tweet/advanced_search?${queryParams.toString()}`;
   const timeoutMs = options.timeoutMs || 15000;
 
   const controller = new AbortController();
@@ -71,16 +70,16 @@ export async function searchTweets(options: TwitterApiSearchOptions) {
         "X-API-Key": apiKey,
         Accept: "application/json",
       },
+      redirect: "error",
       signal: controller.signal,
     });
 
     clearTimeout(timeoutId);
 
     if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(
-        `TwitterAPI.io search failed with status ${response.status}: ${errorText}`,
-      );
+      throw new Error(response.status === 410
+        ? "X endpoint retired (410). Check X_READ_ORIGIN and X_READ_KEY."
+        : `X read failed with status ${response.status}`);
     }
 
     return response.json();
@@ -94,7 +93,7 @@ export async function searchTweets(options: TwitterApiSearchOptions) {
  * Get latest tweets for a specific Twitter username with timeout protection
  */
 export async function getUserTweets(options: TwitterUserTweetsOptions) {
-  const apiKey = getTwitterApiKey();
+  const { base, apiKey } = twitterReadConfig(getTwitterApiKey);
   const queryParams = new URLSearchParams({
     userName: options.userName,
   });
@@ -103,7 +102,7 @@ export async function getUserTweets(options: TwitterUserTweetsOptions) {
     queryParams.append("cursor", options.cursor);
   }
 
-  const url = `${BASE_URL}/twitter/user/last_tweets?${queryParams.toString()}`;
+  const url = `${base}/twitter/user/last_tweets?${queryParams.toString()}`;
   const timeoutMs = options.timeoutMs || 15000;
 
   const controller = new AbortController();
@@ -116,16 +115,16 @@ export async function getUserTweets(options: TwitterUserTweetsOptions) {
         "X-API-Key": apiKey,
         Accept: "application/json",
       },
+      redirect: "error",
       signal: controller.signal,
     });
 
     clearTimeout(timeoutId);
 
     if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(
-        `TwitterAPI.io getUserTweets failed with status ${response.status}: ${errorText}`,
-      );
+      throw new Error(response.status === 410
+        ? "X endpoint retired (410). Check X_READ_ORIGIN and X_READ_KEY."
+        : `X read failed with status ${response.status}`);
     }
 
     return response.json();
