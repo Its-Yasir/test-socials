@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const fs = require('fs');
 const path = require('path');
+const { twitterReadConfig } = require('../src/lib/twitterReadConfig.js');
 
 /**
  * Helper to get Twitter API key from process env or .env file
@@ -23,7 +24,7 @@ function getApiKey() {
 }
 
 /**
- * Execute search query or get user posts from twitterapi.io and save output to JSON
+ * Execute search query or get user posts and save output to JSON
  */
 async function runTwitterApiTask() {
   const mode = process.argv[2] || 'search'; // 'search' or 'user'
@@ -31,26 +32,26 @@ async function runTwitterApiTask() {
   const outputFile = process.argv[4] || 'twitter_posts_output.json';
 
   console.log('----------------------------------------------------');
-  console.log(`🚀 Starting TwitterAPI.io fetcher task...`);
+  console.log(`🚀 Starting Twitter fetcher task...`);
   console.log(`📌 Mode: ${mode}`);
   console.log(`🔎 Query / Target: "${queryOrUser}"`);
   console.log(`📄 Target JSON Output File: ${outputFile}`);
   console.log('----------------------------------------------------');
 
   try {
-    const apiKey = getApiKey();
-    console.log(`🔑 API Key loaded: ${apiKey.slice(0, 8)}...`);
+    const { base, apiKey } = twitterReadConfig(getApiKey);
 
     let url = '';
     if (mode === 'user') {
-      url = `https://api.twitterapi.io/twitter/user/last_tweets?userName=${encodeURIComponent(queryOrUser)}`;
+      url = `${base}/twitter/user/last_tweets?userName=${encodeURIComponent(queryOrUser)}`;
     } else {
-      url = `https://api.twitterapi.io/twitter/tweet/advanced_search?query=${encodeURIComponent(queryOrUser)}&queryType=Latest`;
+      url = `${base}/twitter/tweet/advanced_search?query=${encodeURIComponent(queryOrUser)}&queryType=Latest`;
     }
 
     console.log(`🌐 Fetching from API URL: ${url}`);
     const response = await fetch(url, {
       method: 'GET',
+      redirect: 'error',
       headers: {
         'X-API-Key': apiKey,
         'Accept': 'application/json',
@@ -58,8 +59,9 @@ async function runTwitterApiTask() {
     });
 
     if (!response.ok) {
-      const errorBody = await response.text();
-      throw new Error(`HTTP Error ${response.status}: ${errorBody}`);
+      throw new Error(response.status === 410
+        ? 'X endpoint retired (410). Check X_READ_ORIGIN and X_READ_KEY.'
+        : `HTTP Error ${response.status}`);
     }
 
     const data = await response.json();
@@ -70,8 +72,9 @@ async function runTwitterApiTask() {
 
     console.log(`\n✅ Output saved successfully!`);
     console.log(`📁 File Location: ${outputPath}`);
-    if (data.tweets && Array.isArray(data.tweets)) {
-      console.log(`📊 Total Tweets Fetched: ${data.tweets.length}`);
+    const tweets = data.tweets ?? data.data?.tweets;
+    if (Array.isArray(tweets)) {
+      console.log(`📊 Total Tweets Fetched: ${tweets.length}`);
     }
     if (data.has_next_page !== undefined) {
       console.log(`🔄 Has Next Page: ${data.has_next_page}`);

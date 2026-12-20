@@ -34,3 +34,13 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+### X search and user posts
+
+[TwitterAPI.io](https://twitterapi.io/) retired its API. For a compatible service,
+set `X_READ_ORIGIN` to a trusted HTTPS origin without a path and `X_READ_KEY` to
+its matching key. Restart Next. For the CLI, export both variables in the shell
+or use `node --env-file=.env scripts/fetch_twitter_posts.js user alice` on Node 24.
+Each page may be billed. Start without a saved cursor when switching services.
+Remove both settings to restore the old `TWITTER_API_KEY` lookup (the endpoint
+still returns 410). Run `node --test tests/twitter-reads.test.mjs` offline.
